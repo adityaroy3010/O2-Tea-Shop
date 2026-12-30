@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Order — Token Tea</title>
+    <link rel="stylesheet" href="css/styles.css" />
+</head>
+
+<body>
+    <div class="shell" id="orderView">
+        <div class="topbar">
+            <div>
+                <h1 class="brand" id="shopName">Token Tea</h1>
+                <p class="brand-sub">Table <strong id="tableLabel">—</strong></p>
+            </div>
+            <div class="stamp stamp-sm">Menu</div>
+        </div>
+
+        <div class="banner" id="banner"></div>
+
+        <div class="field">
+            <label for="custName">Your name (optional — kitchen can call it)</label>
+            <input id="custName" type="text" maxlength="40" placeholder="e.g. Ravi, Priya, Aman" autocomplete="name" />
+        </div>
+
+        <div class="menu-list" id="menuList"></div>
+    </div>
+
+    <div class="order-bar" id="orderBar">
+        <div class="order-bar-inner">
+            <div class="summary">
+                <div id="cartSummary">Nothing selected</div>
+                <strong id="cartTotal">₹0</strong>
+            </div>
+            <button type="button" class="btn btn-stamp" id="checkoutBtn" disabled>Checkout</button>
+        </div>
+    </div>
+
+    <div class="shell hidden" id="payView">
+        <div class="paper" style="padding: 1.25rem">
+            <div class="topbar" style="margin-bottom: 0.75rem">
+                <div>
+                    <h1 class="brand" style="font-size: 1.15rem">Payment</h1>
+                    <p class="brand-sub">Table <strong id="payTable">—</strong></p>
+                </div>
+                <div class="stamp stamp-sm">Pay</div>
+            </div>
+            <div id="payItems" class="hint" style="margin-bottom: 0.75rem"></div>
+            <p style="font-family: var(--font-display); font-size: 1.4rem; margin: 0 0 1rem">
+                Total: <strong id="payTotal">₹0</strong>
+            </p>
+            <p class="hint" style="margin-bottom: 0.5rem">Choose how you’ll pay</p>
+            <div class="payment-options">
+                <label><input type="radio" name="payMethod" value="upi" checked /> UPI (GPay / PhonePe / Paytm)</label>
+                <label><input type="radio" name="payMethod" value="card" /> Card</label>
+                <label><input type="radio" name="payMethod" value="cash" /> Cash at counter</label>
+            </div>
+            <button type="button" class="btn btn-stamp btn-block" id="confirmPayBtn">Place order</button>
+            <button type="button" class="btn btn-ghost btn-block" id="backToMenuBtn" style="margin-top: 0.5rem">← Back
+                to menu</button>
+        </div>
+    </div>
+
+    <div class="shell hidden" id="successView">
+        <div class="success-panel paper" style="padding: 2rem 1.25rem">
+            <div class="stamp stamp-lg" style="margin: 0 auto">Taken</div>
+            <p
+                style="margin: 1.25rem 0 0; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.75rem; font-weight: 700">
+                Your token
+            </p>
+            <div class="serial" id="outSerial">—</div>
+            <p style="margin: 0.5rem 0 0">
+                Table <strong id="outTable"></strong>
+                <span id="outNameWrap" class="hidden"> · <strong id="outName"></strong></span>
+            </p>
+            <p class="hint" id="outPay" style="margin-top: 0.35rem"></p>
+            <ul class="ticket-items" id="outItems" style="text-align: left; max-width: 260px; margin: 1rem auto"></ul>
+            <p class="wait-note">Stay near your table. Kitchen works the queue in order.</p>
+            <button type="button" class="btn btn-ghost btn-block" id="newOrderBtn">Order more</button>
+            <div class="nav-mini">
+                <a href="index.html">Home</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/store.js"></script>
+    <script>
+        const params = new URLSearchParams(location.search);
+        const table = Number(params.get("table"));
+        const cart = {};
+
+        if (!table || table < 1) {
+            location.href = "index.html";
+        }
+
+        document.getElementById("tableLabel").textContent = table;
+        document.getElementById("payTable").textContent = table;
+
+        let menu = [];
+
+        function thumbHtml(m) {
+            if (m.image) {
+                return `<img class="thumb" src="${m.image}" alt="" />`;
+            }
+            return `<div class="thumb placeholder">☕</div>`;
+        }
+
+        function renderMenu() {
+            const el = document.getElementById("menuList");
+            el.innerHTML = menu
+                .map((m) => {
+                    const qty = cart[m.id] || 0;
+                    return `
+            <div class="menu-item" data-id="${m.id}">
+              ${thumbHtml(m)}
+              <div class="name">${escapeHtml(m.name)}</div>
+              <div class="price">${rupees(m.price)}</div>
+              <div class="meta">${escapeHtml(m.category || "")}</div>
+              <div class="qty-ctrl">
+                <button type="button" data-act="dec" data-id="${m.id}" aria-label="Less">−</button>
+                <span>${qty}</span>
+                <button type="button" data-act="inc" data-id="${m.id}" aria-label="More">+</button>
+              </div>
+            </div>`;
+                })
+                .join("");
+        }
+
+        function updateBar() {
+            let count = 0;
+            let total = 0;
+            menu.forEach((m) => {
+                const q = cart[m.id] || 0;
+                count += q;
+                total += q * m.price;
+            });
+            document.getElementById("cartSummary").textContent =
+                count === 0 ? "Nothing selected" : count + " item" + (count === 1 ? "" : "s");
+            document.getElementById("cartTotal").textContent = rupees(total);
+            document.getElementById("checkoutBtn").disabled = count === 0;
+        }
+
+        document.getElementById("menuList").addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-act]");
+            if (!btn) return;
+            const id = btn.dataset.id;
+            const act = btn.dataset.act;
+            const cur = cart[id] || 0;
+            if (act === "inc") cart[id] = Math.min(99, cur + 1);
+            if (act === "dec") cart[id] = Math.max(0, cur - 1);
+            if (cart[id] === 0) delete cart[id];
+            renderMenu();
+            updateBar();
+        });
+
+        document.getElementById("checkoutBtn").addEventListener("click", () => {
+            const lines = [];
+            let total = 0;
+            menu.forEach((m) => {
+                const q = cart[m.id] || 0;
+                if (q) {
+                    lines.push(`${q}× ${m.name} — ${rupees(m.price * q)}`);
+                    total += m.price * q;
+                }
+            });
+            document.getElementById("payItems").innerHTML = lines.join("<br/>");
+            document.getElementById("payTotal").textContent = rupees(total);
+            document.getElementById("orderView").classList.add("hidden");
+            document.getElementById("orderBar").classList.add("hidden");
+            document.getElementById("payView").classList.remove("hidden");
+        });
+
+        document.getElementById("backToMenuBtn").addEventListener("click", () => {
+            document.getElementById("payView").classList.add("hidden");
+            document.getElementById("orderView").classList.remove("hidden");
+            document.getElementById("orderBar").classList.remove("hidden");
+        });
+
+        document.getElementById("confirmPayBtn").addEventListener("click", () => {
+            const items = Object.entries(cart).map(([id, qty]) => ({ id, qty }));
+            if (!items.length) return;
+            const method = document.querySelector('input[name="payMethod"]:checked')?.value || "cash";
+            const btn = document.getElementById("confirmPayBtn");
+            btn.disabled = true;
+            try {
+                const order = placeOrder({
+                    table,
+                    name: document.getElementById("custName").value,
+                    items,
+                    paymentMethod: method,
+                });
+                showSuccess(order);
+            } catch (err) {
+                alert(err.message || "Could not place order");
+                btn.disabled = false;
+            }
+        });
+
+        function showSuccess(order) {
+            document.getElementById("payView").classList.add("hidden");
+            document.getElementById("successView").classList.remove("hidden");
+            document.getElementById("outSerial").textContent = String(order.serial).padStart(2, "0");
+            document.getElementById("outTable").textContent = order.table;
+            if (order.customerName) {
+                document.getElementById("outNameWrap").classList.remove("hidden");
+                document.getElementById("outName").textContent = order.customerName;
+            } else {
+                document.getElementById("outNameWrap").classList.add("hidden");
+            }
+            const payLabel =
+                order.paymentMethod === "upi" ? "Paid via UPI" :
+                    order.paymentMethod === "card" ? "Paid by card" :
+                        "Cash — pay at counter";
+            document.getElementById("outPay").textContent = payLabel;
+            document.getElementById("outItems").innerHTML = order.items
+                .map(
+                    (i) =>
+                        `<li><span><span class="qty">${i.qty}×</span>${escapeHtml(i.name)}</span><span>${rupees(i.price * i.qty)}</span></li>`
+                )
+                .join("");
+        }
+
+        document.getElementById("newOrderBtn").addEventListener("click", () => {
+            Object.keys(cart).forEach((k) => delete cart[k]);
+            document.getElementById("custName").value = "";
+            document.getElementById("successView").classList.add("hidden");
+            document.getElementById("orderView").classList.remove("hidden");
+            document.getElementById("orderBar").classList.remove("hidden");
+            document.getElementById("confirmPayBtn").disabled = false;
+            document.getElementById("checkoutBtn").disabled = true;
+            renderMenu();
+            updateBar();
+        });
+
+        const shop = getShop();
+        document.getElementById("shopName").textContent = shop.shopName;
+        document.getElementById("banner").textContent = shop.banner;
+        document.title = shop.shopName + " — Order";
+        menu = shop.menu;
+        renderMenu();
+        updateBar();
+    </script>
+</body>
+
+</html>

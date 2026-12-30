@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Admin — Token Tea</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <style>
+        .img-upload-row {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .img-upload-box {
+            flex: 1;
+            min-width: 160px;
+            text-align: center;
+        }
+
+        .img-upload-box .preview {
+            width: 100%;
+            max-width: 160px;
+            height: 100px;
+            margin: 0 auto 0.5rem;
+            border-radius: 4px;
+            border: 1.5px dashed var(--line);
+            background: #fffef9 center/cover no-repeat;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .img-upload-box .preview.logo {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+        }
+
+        .path-field {
+            margin-top: 0.35rem;
+            text-align: left;
+        }
+
+        .path-field input {
+            width: 100%;
+            padding: 0.4rem 0.5rem;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            background: #fffef9;
+            font-size: 0.8rem;
+            font-family: var(--font-display);
+        }
+
+        .table-stat-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        .table-stat-chip {
+            background: rgba(255, 254, 249, 0.9);
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            padding: 0.4rem 0.65rem;
+            font-size: 0.85rem;
+        }
+
+        .table-stat-chip strong {
+            font-family: var(--font-display);
+        }
+
+        .menu-edit-row {
+            grid-template-columns: 48px 1fr 70px 80px 1fr 36px;
+        }
+
+        @media (max-width: 640px) {
+            .menu-edit-row {
+                grid-template-columns: 40px 1fr 60px 36px;
+            }
+
+            .menu-edit-row input[data-f="category"],
+            .menu-edit-row input[data-f="image"] {
+                grid-column: 1 / -1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="shell shell-wide" id="gate">
+        <div class="pin-gate paper">
+            <div class="stamp stamp-lg">Admin</div>
+            <h1 class="brand" style="margin-bottom: 0.5rem">Admin</h1>
+            <p class="hint">Enter the counter PIN</p>
+            <div class="pin-digits">
+                <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••"
+                    autocomplete="off" />
+            </div>
+            <button type="button" class="btn btn-stamp btn-block" id="pinBtn">Unlock</button>
+            <p class="err hidden" id="pinErr">Wrong PIN</p>
+            <div class="nav-mini"><a href="index.html">← Home</a></div>
+        </div>
+    </div>
+
+    <div class="shell shell-wide hidden" id="panel">
+        <div class="topbar">
+            <div>
+                <h1 class="brand">Admin</h1>
+                <p class="brand-sub">Shop control · menu · tracking</p>
+            </div>
+            <div class="stamp stamp-sm">Setup</div>
+        </div>
+
+        <div class="admin-tabs" id="tabs">
+            <button type="button" class="active" data-tab="overview">Overview</button>
+            <button type="button" data-tab="shop">Shop</button>
+            <button type="button" data-tab="menu">Menu</button>
+            <button type="button" data-tab="orders">Orders</button>
+            <button type="button" data-tab="danger">Danger</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-overview">
+            <div class="admin-section paper" style="padding: 1rem">
+                <h2>Today at a glance</h2>
+                <div class="stats-grid" id="statsGrid"></div>
+                <p class="hint" id="customerList">Customers today: —</p>
+                <h2 style="margin-top: 1.25rem; font-size: 1rem">Orders by table today</h2>
+                <div class="table-stat-list" id="tableStats"></div>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="tab-shop">
+            <div class="admin-section paper" style="padding: 1rem">
+                <h2>Shop settings</h2>
+                <p class="hint">
+                    Put image files in <code>images/shop/</code> on your PC (same style as a static site).
+                    Then set the path below, e.g. <code>images/shop/logo.png</code>
+                </p>
+
+                <div class="img-upload-row">
+                    <div class="img-upload-box">
+                        <div id="logoPreview" class="preview logo">Logo</div>
+                        <div class="path-field">
+                            <label for="logoPath" class="hint">Logo path</label>
+                            <input id="logoPath" type="text" placeholder="images/shop/logo.png" />
+                        </div>
+                    </div>
+                    <div class="img-upload-box">
+                        <div id="bgPreview" class="preview">Background</div>
+                        <div class="path-field">
+                            <label for="bgPath" class="hint">Background path</label>
+                            <input id="bgPath" type="text" placeholder="images/shop/background.jpg" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="shopName">Display name</label>
+                    <input id="shopName" type="text" maxlength="40" />
+                </div>
+                <div class="field">
+                    <label for="banner">Banner / offer line</label>
+                    <input id="banner" type="text" maxlength="120" />
+                </div>
+                <div class="field">
+                    <label for="tables">Table numbers (comma-separated)</label>
+                    <input id="tables" type="text" placeholder="1,2,3,4,5,6,7,8" />
+                </div>
+                <div class="field">
+                    <label for="newPin">PIN (4–6 digits) — system remembers this</label>
+                    <input id="newPin" type="text" inputmode="numeric" maxlength="6" />
+                </div>
+                <button type="button" class="btn btn-ink" id="saveSettings">Save shop settings</button>
+                <p class="ok-msg hidden" id="settingsOk">Saved.</p>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="tab-menu">
+            <div class="admin-section paper" style="padding: 1rem">
+                <h2>Menu</h2>
+                <p class="hint">
+                    Put dish photos in <code>images/menu/</code> then enter the path (e.g.
+                    <code>images/menu/cutting-chai.png</code>).
+                    Same approach as static pages — path only.
+                </p>
+                <div id="menuEditor"></div>
+                <button type="button" class="btn btn-ghost btn-sm" id="addItem" style="margin: 0.5rem 0">+ Add
+                    item</button>
+                <br />
+                <button type="button" class="btn btn-stamp" id="saveMenu">Save menu</button>
+                <p class="ok-msg hidden" id="menuOk">Menu saved.</p>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="tab-orders">
+            <div class="admin-section paper" style="padding: 1rem">
+                <h2>All orders</h2>
+                <p class="hint">Live list of every ticket (newest first).</p>
+                <div style="overflow-x: auto">
+                    <table class="order-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Table</th>
+                                <th>Customer</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Pay</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ordersBody"></tbody>
+                    </table>
+                </div>
+                <p class="empty hidden" id="ordersEmpty" style="padding: 1rem 0">No orders yet.</p>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="tab-danger">
+            <div class="admin-section paper" style="padding: 1rem">
+                <h2>Danger zone</h2>
+                <p class="hint">Clears all tickets and resets serial numbers to 1. Does not delete the menu or PIN.</p>
+                <button type="button" class="btn btn-ghost" id="resetQueue">Reset queue</button>
+                <p class="ok-msg hidden" id="resetOk">Queue cleared.</p>
+            </div>
+        </div>
+
+        <div class="nav-mini">
+            <a href="index.html">Home</a>
+            <a href="kitchen.html">Kitchen</a>
+            <a href="#" id="logout">Lock</a>
+        </div>
+    </div>
+
+    <script src="js/store.js"></script>
+    <script>
+        let menu = [];
+
+        const gate = document.getElementById("gate");
+        const panel = document.getElementById("panel");
+
+        function showPanel() {
+            gate.classList.add("hidden");
+            panel.classList.remove("hidden");
+            loadAdmin();
+        }
+
+        function showGate() {
+            panel.classList.add("hidden");
+            gate.classList.remove("hidden");
+        }
+
+        document.getElementById("pinBtn").addEventListener("click", () => {
+            const p = document.getElementById("pinInput").value.trim();
+            const err = document.getElementById("pinErr");
+            err.classList.add("hidden");
+            if (!checkPin(p)) {
+                err.classList.remove("hidden");
+                return;
+            }
+            setStoredPin(p);
+            showPanel();
+        });
+
+        document.getElementById("pinInput").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") document.getElementById("pinBtn").click();
+        });
+
+        document.getElementById("logout").addEventListener("click", (e) => {
+            e.preventDefault();
+            clearStoredPin();
+            showGate();
+        });
+
+        document.getElementById("tabs").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-tab]");
+            if (!btn) return;
+            document.querySelectorAll("#tabs button").forEach((b) => b.classList.remove("active"));
+            document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+            btn.classList.add("active");
+            document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+            if (btn.dataset.tab === "overview" || btn.dataset.tab === "orders") refreshTracking();
+        });
+
+        function setPreview(el, src, placeholder) {
+            if (src) {
+                el.style.backgroundImage = `url("${src}")`;
+                el.textContent = "";
+            } else {
+                el.style.backgroundImage = "";
+                el.textContent = placeholder;
+            }
+        }
+
+        function bindPathPreview(inputId, previewId, placeholder) {
+            const input = document.getElementById(inputId);
+            const preview = document.getElementById(previewId);
+            const update = () => setPreview(preview, input.value.trim(), placeholder);
+            input.addEventListener("input", update);
+            input.addEventListener("change", update);
+            update();
+        }
+
+        function renderMenuEditor() {
+            document.getElementById("menuEditor").innerHTML = menu
+                .map((m, i) => {
+                    const thumb = m.image
+                        ? `<img class="thumb-edit" src="${escapeHtml(m.image)}" alt="" onerror="this.style.opacity=0.3" />`
+                        : `<div class="thumb-edit ph">📷</div>`;
+                    return `
+          <div class="menu-edit-row" data-i="${i}">
+            ${thumb}
+            <input data-f="name" value="${escapeHtml(m.name)}" placeholder="Name" />
+            <input data-f="price" type="number" min="0" value="${m.price}" placeholder="₹" />
+            <input data-f="category" value="${escapeHtml(m.category)}" placeholder="Category" />
+            <input data-f="image" value="${escapeHtml(m.image || "")}" placeholder="images/menu/item.png" />
+            <button type="button" class="del" data-del="${i}" title="Remove">×</button>
+          </div>`;
+                })
+                .join("");
+        }
+
+        function readMenuFromDom() {
+            const rows = document.querySelectorAll(".menu-edit-row");
+            const next = [];
+            rows.forEach((row, i) => {
+                const name = row.querySelector('[data-f="name"]').value.trim();
+                const price = Number(row.querySelector('[data-f="price"]').value) || 0;
+                const category = row.querySelector('[data-f="category"]').value.trim() || "Other";
+                let image = row.querySelector('[data-f="image"]').value.trim();
+                const prev = menu[i] || {};
+                if (!name) return;
+                if (!image) image = "images/menu/" + slugify(name) + ".png";
+                next.push({
+                    id: prev.id || "m_" + Date.now() + "_" + i,
+                    name,
+                    price,
+                    category,
+                    available: true,
+                    image,
+                });
+            });
+            return next;
+        }
+
+        document.getElementById("menuEditor").addEventListener("click", (e) => {
+            const del = e.target.closest("[data-del]");
+            if (!del) return;
+            menu = readMenuFromDom();
+            menu.splice(Number(del.dataset.del), 1);
+            renderMenuEditor();
+        });
+
+        document.getElementById("addItem").addEventListener("click", () => {
+            menu = readMenuFromDom();
+            const name = "New item";
+            menu.push({
+                id: "m_" + Date.now(),
+                name,
+                price: 20,
+                category: "Food",
+                available: true,
+                image: "images/menu/" + slugify(name) + ".png",
+            });
+            renderMenuEditor();
+        });
+
+        function refreshTracking() {
+            const stats = getOrderStats();
+            document.getElementById("statsGrid").innerHTML = `
+        <div class="stat-card"><div class="num">${stats.totalOrdersToday}</div><div class="lbl">Orders today</div></div>
+        <div class="stat-card"><div class="num">${stats.activeOrders}</div><div class="lbl">Active now</div></div>
+        <div class="stat-card"><div class="num">${rupees(stats.revenueToday)}</div><div class="lbl">Revenue</div></div>
+        <div class="stat-card"><div class="num">${stats.uniqueCustomersToday}</div><div class="lbl">Named customers</div></div>
+      `;
+
+            if (stats.customerNames.length) {
+                document.getElementById("customerList").textContent =
+                    "Named customers today: " + stats.customerNames.join(", ");
+            } else if (stats.totalOrdersToday > 0) {
+                document.getElementById("customerList").textContent =
+                    "No customer names entered yet (name is optional on order).";
+            } else {
+                document.getElementById("customerList").textContent = "No orders yet today.";
+            }
+
+            const tableEl = document.getElementById("tableStats");
+            const tables = Object.keys(stats.byTable).map(Number).sort((a, b) => a - b);
+            if (!tables.length) {
+                tableEl.innerHTML = `<span class="hint">No table orders yet today.</span>`;
+            } else {
+                tableEl.innerHTML = tables
+                    .map(
+                        (t) =>
+                            `<span class="table-stat-chip">Table <strong>${t}</strong> · ${stats.byTable[t]} order${stats.byTable[t] === 1 ? "" : "s"}</span>`
+                    )
+                    .join("");
+            }
+
+            const tbody = document.getElementById("ordersBody");
+            const empty = document.getElementById("ordersEmpty");
+            if (!stats.allOrders.length) {
+                tbody.innerHTML = "";
+                empty.classList.remove("hidden");
+            } else {
+                empty.classList.add("hidden");
+                tbody.innerHTML = stats.allOrders
+                    .map((o) => {
+                        const items = o.items.map((i) => i.qty + "× " + i.name).join(", ");
+                        const pay =
+                            o.paymentStatus === "paid"
+                                ? `<span class="pay-badge pay-paid">${escapeHtml(o.paymentMethod || "paid")}</span>`
+                                : `<span class="pay-badge pay-pending">cash pending</span>`;
+                        return `<tr>
+              <td>${String(o.serial).padStart(2, "0")}</td>
+              <td>T${o.table}</td>
+              <td>${escapeHtml(o.customerName || "—")}</td>
+              <td>${escapeHtml(items)}</td>
+              <td>${rupees(o.total)}</td>
+              <td>${pay}</td>
+              <td><span class="status-pill status-${o.status}">${o.status}</span></td>
+            </tr>`;
+                    })
+                    .join("");
+            }
+        }
+
+        function loadAdmin() {
+            const data = getAdminAll();
+            document.getElementById("shopName").value = data.shopName;
+            document.getElementById("banner").value = data.banner;
+            document.getElementById("tables").value = data.tables.join(", ");
+            document.getElementById("newPin").value = data.pin;
+            document.getElementById("logoPath").value = data.logoImage || "images/shop/logo.png";
+            document.getElementById("bgPath").value = data.backgroundImage || "images/shop/background.jpg";
+            setPreview(document.getElementById("logoPreview"), document.getElementById("logoPath").value, "Logo");
+            setPreview(document.getElementById("bgPreview"), document.getElementById("bgPath").value, "Background");
+            menu = data.menu.map((m) => ({ ...m }));
+            renderMenuEditor();
+            refreshTracking();
+        }
+
+        document.getElementById("saveSettings").addEventListener("click", () => {
+            const tables = document
+                .getElementById("tables")
+                .value.split(/[,\s]+/)
+                .map((x) => Number(x.trim()))
+                .filter((n) => n >= 1);
+            try {
+                saveSettings({
+                    shopName: document.getElementById("shopName").value,
+                    banner: document.getElementById("banner").value,
+                    pin: document.getElementById("newPin").value.trim(),
+                    tables,
+                    logoImage: document.getElementById("logoPath").value.trim(),
+                    backgroundImage: document.getElementById("bgPath").value.trim(),
+                });
+                const newPin = document.getElementById("newPin").value.trim();
+                if (newPin) setStoredPin(newPin);
+                const ok = document.getElementById("settingsOk");
+                ok.classList.remove("hidden");
+                setTimeout(() => ok.classList.add("hidden"), 2500);
+                loadAdmin();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        document.getElementById("saveMenu").addEventListener("click", () => {
+            menu = readMenuFromDom();
+            try {
+                menu = saveMenu(menu);
+                renderMenuEditor();
+                const ok = document.getElementById("menuOk");
+                ok.classList.remove("hidden");
+                setTimeout(() => ok.classList.add("hidden"), 2000);
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        document.getElementById("resetQueue").addEventListener("click", () => {
+            if (!confirm("Clear all tickets and reset serial numbers?")) return;
+            resetQueue();
+            const ok = document.getElementById("resetOk");
+            ok.classList.remove("hidden");
+            setTimeout(() => ok.classList.add("hidden"), 2000);
+            refreshTracking();
+        });
+
+        window.addEventListener("token-store-updated", () => {
+            if (!panel.classList.contains("hidden")) refreshTracking();
+        });
+
+        bindPathPreview("logoPath", "logoPreview", "Logo");
+        bindPathPreview("bgPath", "bgPreview", "Background");
+
+        if (requirePinOrRedirect()) showPanel();
+    </script>
+</body>
+
+</html>

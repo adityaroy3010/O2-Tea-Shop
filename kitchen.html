@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Kitchen — Token Tea</title>
+    <link rel="stylesheet" href="css/styles.css" />
+</head>
+
+<body>
+    <div class="shell shell-wide" id="gate">
+        <div class="pin-gate paper">
+            <div class="stamp stamp-lg">Staff</div>
+            <h1 class="brand" style="margin-bottom: 0.5rem">Kitchen</h1>
+            <p class="hint">Enter the counter PIN</p>
+            <div class="pin-digits">
+                <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••"
+                    autocomplete="off" />
+            </div>
+            <button type="button" class="btn btn-stamp btn-block" id="pinBtn">Open board</button>
+            <p class="err hidden" id="pinErr">Wrong PIN</p>
+            <div class="nav-mini"><a href="index.html">← Home</a></div>
+        </div>
+    </div>
+
+    <div class="shell shell-wide hidden" id="board">
+        <div class="topbar">
+            <div>
+                <h1 class="brand">Kitchen board</h1>
+                <p class="brand-sub" id="shopSub">Token Tea</p>
+            </div>
+            <div class="stamp stamp-sm">Queue</div>
+        </div>
+
+        <p class="hint">Work tickets in order. Newer tickets never jump ahead. Updates every 1.5s + live across tabs.
+        </p>
+
+        <div id="tickets"></div>
+        <div id="empty" class="empty hidden">No open tickets. Queue is clear.</div>
+
+        <div class="admin-section" style="margin-top: 2rem">
+            <h2>Recently done</h2>
+            <div id="doneList" class="hint">—</div>
+        </div>
+
+        <div class="nav-mini">
+            <a href="index.html">Home</a>
+            <a href="admin.html">Admin</a>
+            <a href="#" id="logout">Lock</a>
+        </div>
+    </div>
+
+    <script src="js/store.js"></script>
+    <script>
+        let pollTimer = null;
+        const gate = document.getElementById("gate");
+        const board = document.getElementById("board");
+
+        function showBoard() {
+            gate.classList.add("hidden");
+            board.classList.remove("hidden");
+            load();
+            pollTimer = setInterval(load, 1500);
+        }
+
+        function showGate() {
+            if (pollTimer) clearInterval(pollTimer);
+            board.classList.add("hidden");
+            gate.classList.remove("hidden");
+        }
+
+        document.getElementById("pinBtn").addEventListener("click", () => {
+            const p = document.getElementById("pinInput").value.trim();
+            const err = document.getElementById("pinErr");
+            err.classList.add("hidden");
+            if (!checkPin(p)) {
+                err.classList.remove("hidden");
+                return;
+            }
+            setStoredPin(p);
+            showBoard();
+        });
+
+        document.getElementById("pinInput").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") document.getElementById("pinBtn").click();
+        });
+
+        document.getElementById("logout").addEventListener("click", (e) => {
+            e.preventDefault();
+            clearStoredPin();
+            showGate();
+        });
+
+        function nextActions(status) {
+            if (status === "queued") return [{ s: "preparing", label: "Start preparing", cls: "btn-ink" }];
+            if (status === "preparing") return [{ s: "ready", label: "Mark ready", cls: "btn-stamp" }];
+            if (status === "ready") return [{ s: "done", label: "Done ✓", cls: "btn-ghost" }];
+            return [];
+        }
+
+        function load() {
+            const data = getKitchenOrders();
+            const list = document.getElementById("tickets");
+            const empty = document.getElementById("empty");
+
+            if (!data.active.length) {
+                list.innerHTML = "";
+                empty.classList.remove("hidden");
+            } else {
+                empty.classList.add("hidden");
+                list.innerHTML = data.active
+                    .map((o, idx) => {
+                        const actions = nextActions(o.status)
+                            .map(
+                                (a) =>
+                                    `<button type="button" class="btn btn-sm ${a.cls}" data-id="${o.id}" data-status="${a.s}">${a.label}</button>`
+                            )
+                            .join("");
+                        const items = o.items
+                            .map((i) => `<li><span><span class="qty">${i.qty}×</span>${escapeHtml(i.name)}</span></li>`)
+                            .join("");
+                        const pay =
+                            o.paymentMethod === "cash" && o.paymentStatus === "pending"
+                                ? `<span class="pay-badge pay-pending">Cash pending</span>`
+                                : `<span class="pay-badge pay-paid">${escapeHtml(o.paymentMethod || "paid")}</span>`;
+                        return `
+              <div class="ticket ${idx === 0 ? "current" : ""}">
+                <div class="ticket-head">
+                  <div>
+                    <div class="ticket-serial">${String(o.serial).padStart(2, "0")}</div>
+                    <span class="status-pill status-${o.status}">${o.status}</span>
+                    ${pay}
+                  </div>
+                  <div class="ticket-meta">
+                    ${o.customerName ? `<span class="name-call">${escapeHtml(o.customerName)}</span>` : ""}
+                    Table ${o.table}
+                  </div>
+                </div>
+                <ul class="ticket-items">${items}</ul>
+                <div class="ticket-actions">${actions}</div>
+              </div>`;
+                    })
+                    .join("");
+            }
+
+            const done = document.getElementById("doneList");
+            if (!data.recentDone.length) {
+                done.textContent = "None yet";
+            } else {
+                done.innerHTML = data.recentDone
+                    .map(
+                        (o) =>
+                            `#${o.serial} · T${o.table}${o.customerName ? " · " + escapeHtml(o.customerName) : ""}`
+                    )
+                    .join(" &nbsp;·&nbsp; ");
+            }
+        }
+
+        document.getElementById("tickets").addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-status]");
+            if (!btn) return;
+            try {
+                setOrderStatus(btn.dataset.id, btn.dataset.status);
+                load();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        window.addEventListener("token-store-updated", load);
+
+        document.getElementById("shopSub").textContent = getShop().shopName;
+
+        if (requirePinOrRedirect()) showBoard();
+    </script>
+</body>
+
+</html>
